@@ -237,6 +237,28 @@
     text-align: right;
   }
 
+  .balance-months {
+    margin: 4px 0 0;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  .balances-total {
+    margin: 14px 0 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    font-family: var(--mono);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .balances-ok {
+    margin: 8px 0 0;
+    font-size: 0.84rem;
+    color: var(--muted);
+  }
+
   .player-row.paid .player-amount {
     color: var(--muted);
     text-decoration: line-through;
@@ -473,6 +495,13 @@
 
   <div class="demo-banner" id="loadBanner">Chargement des données…</div>
 
+  <section class="card" id="balances" hidden>
+    <h2>Solde à ce jour</h2>
+    <div id="balancesList"></div>
+    <p id="balancesTotal" class="balances-total"></p>
+    <p id="balancesOk" class="balances-ok"></p>
+  </section>
+
   <nav class="months" id="months" aria-label="Choisir un mois"></nav>
 
   <section class="card">
@@ -633,6 +662,81 @@
 
   let currentMonth = null;
 
+  function renderSoldes() {
+    const section = document.getElementById("balances");
+    const liste = document.getElementById("balancesList");
+    const par = soldesGlobaux();
+    const ids = Object.keys(par);
+
+    if (!ids.length) {
+      section.hidden = true;
+      return;
+    }
+    section.hidden = false;
+    liste.innerHTML = "";
+
+    const doivent = ids
+      .filter((id) => par[id].du >= 0.01)
+      .sort((a, b) => par[b].du - par[a].du || playerName(a).localeCompare(playerName(b), "fr"));
+    const ajour = ids
+      .filter((id) => par[id].du < 0.01)
+      .map(playerName)
+      .sort((a, b) => a.localeCompare(b, "fr"));
+
+    doivent.forEach((pid) => {
+      const nom = playerName(pid);
+      const du = par[pid].du;
+      const moisDus = par[pid].mois;
+
+      const ligne = document.createElement("div");
+      ligne.className = "player-row";
+      ligne.dataset.name = nom.toLowerCase();
+
+      const tete = document.createElement("div");
+      tete.className = "row-head";
+      tete.innerHTML =
+        '<span class="player-name">' + escapeHtml(nom) + "</span>" +
+        '<span class="player-amount">' + formatEUR(du) + "</span>";
+      ligne.appendChild(tete);
+
+      const detail = document.createElement("p");
+      detail.className = "balance-months";
+      detail.textContent =
+        moisDus.length > 1
+          ? moisDus.length + " mois en attente : " + moisDus.join(", ")
+          : "En attente : " + moisDus[0];
+      ligne.appendChild(detail);
+
+      if (DATA.payment && DATA.payment.iban) {
+        const bouton = document.createElement("button");
+        bouton.className = "row-toggle";
+        bouton.type = "button";
+        bouton.textContent = "Payer mon solde";
+        bouton.setAttribute("aria-expanded", "false");
+        const panneau = construirePanneauPaiement(nom, du, "Badminton solde - " + nom);
+        brancherBasculePaiement(bouton, panneau, "Payer mon solde");
+        ligne.appendChild(bouton);
+        ligne.appendChild(panneau);
+      }
+
+      liste.appendChild(ligne);
+    });
+
+    const totalDu = doivent.reduce((somme, id) => somme + par[id].du, 0);
+    document.getElementById("balancesTotal").textContent = doivent.length
+      ? "Total en attente : " + formatEUR(totalDu)
+      : "";
+
+    const ok = document.getElementById("balancesOk");
+    if (!doivent.length) {
+      ok.textContent = "✓ Tout le monde est à jour.";
+    } else if (ajour.length) {
+      ok.textContent = "À jour : " + ajour.join(", ");
+    } else {
+      ok.textContent = "";
+    }
+  }
+
   function renderMonths() {
     const keys = Object.keys(DATA.attendance)
       .map((d) => d.slice(0, 7))
@@ -670,6 +774,111 @@
     el.innerHTML = cases.map(([label, value]) =>
       '<div class="stat"><div class="stat-label">' + label + '</div><div class="stat-value">' + value + "</div></div>"
     ).join("");
+  }
+
+  // Panneau de paiement, utilisé aussi bien pour une part mensuelle que pour
+  // un solde cumulé : QR à scanner depuis un autre appareil, et champs
+  // copiables pour recopier dans son app bancaire depuis le téléphone.
+  function construirePanneauPaiement(nom, montant, communication) {
+    const qr = construireQr(buildEpcPayload(montant, communication));
+
+    const panel = document.createElement("div");
+    panel.className = "pay-panel";
+    panel.hidden = true;
+
+    const champs = [
+      ["Bénéficiaire", DATA.payment.beneficiary || "", false],
+      ["IBAN", DATA.payment.iban, true],
+      ["Montant", montant.toFixed(2).replace(".", ","), true],
+      ["Communication", communication, true],
+    ];
+
+    panel.innerHTML =
+      '<div class="qr-col">' +
+        '<div class="qr-box">' + qrSvg(qr) + "</div>" +
+        '<button type="button" class="qr-save">📷 Enregistrer le QR</button>' +
+      "</div>" +
+      '<dl class="pay-details">' +
+        champs.map(([label, valeur, copiable]) =>
+          "<dt>" + label + "</dt><dd>" +
+          "<span>" + escapeHtml(valeur) + "</span>" +
+          (copiable ? '<button type="button" class="copy-btn" data-valeur="' + escapeHtml(valeur).replace(/"/g, "&quot;") + '">Copier</button>' : "") +
+          "</dd>"
+        ).join("") +
+      "</dl>";
+
+    panel.querySelectorAll(".copy-btn").forEach((b) => {
+      b.addEventListener("click", () => copierTexte(b.dataset.valeur, b));
+    });
+
+    const boutonQr = panel.querySelector(".qr-save");
+    boutonQr.addEventListener("click", async () => {
+      const initial = boutonQr.textContent;
+      boutonQr.textContent = "…";
+      try {
+        const blob = await qrVersPng(qr);
+        const fichier = new File([blob], `paiement-${nom.replace(/\s+/g, "-")}.png`, { type: "image/png" });
+        if (navigator.canShare && navigator.canShare({ files: [fichier] })) {
+          await navigator.share({ files: [fichier], title: communication });
+          boutonQr.textContent = initial;
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fichier.name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        boutonQr.textContent = "✓ Enregistré";
+      } catch (err) {
+        if (!err || err.name !== "AbortError") {
+          console.error(err);
+          boutonQr.textContent = "Échec";
+        } else {
+          boutonQr.textContent = initial;
+          return;
+        }
+      }
+      setTimeout(() => (boutonQr.textContent = initial), 2000);
+    });
+
+    return panel;
+  }
+
+  function brancherBasculePaiement(bouton, panel, libelle) {
+    bouton.addEventListener("click", () => {
+      const ouvre = panel.hidden;
+      panel.hidden = !ouvre;
+      bouton.setAttribute("aria-expanded", String(ouvre));
+      bouton.textContent = ouvre ? "Masquer" : libelle;
+    });
+  }
+
+  // Solde = tout ce qui est dû, tous mois confondus, moins ce qui a été encaissé.
+  // Un mois sans facture encodée donne un montant nul : il n'entre pas au solde.
+  function soldesGlobaux() {
+    const mois = Object.keys(DATA.attendance)
+      .map((d) => d.slice(0, 7))
+      .filter((v, i, a) => a.indexOf(v) === i)
+      .sort();
+
+    const par = {};
+    mois.forEach((cle) => {
+      const s = monthSummary(cle);
+      const payes = new Set((s.invoice && s.invoice.paid) || []);
+      Object.entries(s.counts).forEach(([pid, nb]) => {
+        const montant = s.rate * nb;
+        if (montant < 0.01) return;
+        if (!par[pid]) par[pid] = { du: 0, mois: [] };
+        if (!payes.has(pid)) {
+          par[pid].du += montant;
+          par[pid].mois.push(monthLabel(cle));
+        }
+      });
+    });
+    return par;
   }
 
   function renderPlayers(s) {
@@ -720,78 +929,8 @@
         btn.textContent = "Payer ma part";
         btn.setAttribute("aria-expanded", "false");
 
-        const qr = construireQr(buildEpcPayload(amount, communication));
-
-        const panel = document.createElement("div");
-        panel.className = "pay-panel";
-        panel.hidden = true;
-
-        // Deux chemins : scanner le QR (depuis un autre appareil), ou recopier
-        // les champs dans son app bancaire (depuis le téléphone qui lit la page).
-        const champs = [
-          ["Bénéficiaire", DATA.payment.beneficiary || "", false],
-          ["IBAN", DATA.payment.iban, true],
-          ["Montant", amount.toFixed(2).replace(".", ","), true],
-          ["Communication", communication, true],
-        ];
-
-        panel.innerHTML =
-          '<div class="qr-col">' +
-            '<div class="qr-box">' + qrSvg(qr) + "</div>" +
-            '<button type="button" class="qr-save">📷 Enregistrer le QR</button>' +
-          "</div>" +
-          '<dl class="pay-details">' +
-            champs.map(([label, valeur, copiable]) =>
-              "<dt>" + label + "</dt><dd>" +
-              "<span>" + escapeHtml(valeur) + "</span>" +
-              (copiable ? '<button type="button" class="copy-btn" data-valeur="' + escapeHtml(valeur).replace(/"/g, "&quot;") + '">Copier</button>' : "") +
-              "</dd>"
-            ).join("") +
-          "</dl>";
-
-        panel.querySelectorAll(".copy-btn").forEach((b) => {
-          b.addEventListener("click", () => copierTexte(b.dataset.valeur, b));
-        });
-
-        const boutonQr = panel.querySelector(".qr-save");
-        boutonQr.addEventListener("click", async () => {
-          const initial = boutonQr.textContent;
-          boutonQr.textContent = "…";
-          try {
-            const blob = await qrVersPng(qr);
-            const fichier = new File([blob], `paiement-${name.replace(/\s+/g, "-")}.png`, { type: "image/png" });
-            if (navigator.canShare && navigator.canShare({ files: [fichier] })) {
-              await navigator.share({ files: [fichier], title: communication });
-              boutonQr.textContent = initial;
-              return;
-            }
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = fichier.name;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 30000);
-            boutonQr.textContent = "✓ Enregistré";
-          } catch (err) {
-            if (!err || err.name !== "AbortError") {
-              console.error(err);
-              boutonQr.textContent = "Échec";
-            } else {
-              boutonQr.textContent = initial;
-              return;
-            }
-          }
-          setTimeout(() => (boutonQr.textContent = initial), 2000);
-        });
-
-        btn.addEventListener("click", () => {
-          const open = panel.hidden;
-          panel.hidden = !open;
-          btn.setAttribute("aria-expanded", String(open));
-          btn.textContent = open ? "Masquer" : "Payer ma part";
-        });
+        const panel = construirePanneauPaiement(name, amount, communication);
+        brancherBasculePaiement(btn, panel, "Payer ma part");
 
         row.appendChild(btn);
         row.appendChild(panel);
@@ -938,6 +1077,7 @@
         ? new Date(DATA.updatedAt).toLocaleDateString("fr-BE", { day: "numeric", month: "long", year: "numeric" })
         : "—";
 
+      renderSoldes();
       const mois = Object.keys(DATA.attendance).map((d) => d.slice(0, 7)).sort().reverse();
       currentMonth = mois[0] || new Date().toISOString().slice(0, 7);
       renderAll();
