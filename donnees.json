@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-27T11:11:03.796Z",
+  "updatedAt": "2026-12-28T12:35:44.997Z",
   "players": [
     {
       "id": "c5912481-899b-4a08-859e-621c94eff2e2",
@@ -633,7 +633,14 @@
       ],
       "pagesSize": 377866,
       "paid": [
-        "c5912481-899b-4a08-859e-621c94eff2e2"
+        "c5912481-899b-4a08-859e-621c94eff2e2",
+        "ff14763a-e58e-4420-b177-8e43bcecd8f0",
+        "d70d4c75-b9a9-4f14-9e13-b28309e1dc02",
+        "8d2edbd6-32e8-4673-8a55-90fecdf2ede3",
+        "d3b5dd3a-fb3f-4ca3-b680-6118ae4e04cc",
+        "d891afd0-7865-44f8-af73-5d9cac74249a",
+        "6f00f2c7-22ed-4850-8081-fd9f96850ec3",
+        "aa83b0ff-01b1-4106-943c-4b3bd19373dc"
       ]
     },
     "2026-12": {
@@ -642,7 +649,7 @@
     }
   },
   "paymentEnc": {
-    "iv": "fqczXlrqVs-EsxRd",
-    "data": "kItBZI2CypSH7uXCgzOIIg6jXyukbQ3eERDyU7g7W5COUagK4yTv34la5ALFF2Yyvh4BzLgEMPK5zlOS4aCrtlBzzbHnHdpgqHiS7GFrtjX0pjZ9KcYhaFc"
+    "iv": "N8xSqRQsiPRtdnp5",
+    "data": "3HT2Cd1_WPovI5POI2mfTV7EYfKvyPk_T_bcwuysfIkiKMgktHHo-zGiO5XhZSnyer-XN6iA1otwnqOTJR_PLB7OCSn5w8IAHo4EubkYp1KO43D6KFJWBpI"
   }
 }
