@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-28T12:36:08.511Z",
+  "updatedAt": "2026-12-28T12:36:16.942Z",
   "players": [
     {
       "id": "c5912481-899b-4a08-859e-621c94eff2e2",
@@ -386,7 +386,8 @@
         "1d5713d3-8b85-4165-a17a-9eca8b45c6e4",
         "8d2edbd6-32e8-4673-8a55-90fecdf2ede3",
         "d891afd0-7865-44f8-af73-5d9cac74249a",
-        "cb9ee0dd-4b81-464d-8e15-793337e5eb96"
+        "cb9ee0dd-4b81-464d-8e15-793337e5eb96",
+        "aa83b0ff-01b1-4106-943c-4b3bd19373dc"
       ]
     },
     "2026-06": {
@@ -653,7 +654,7 @@
     }
   },
   "paymentEnc": {
-    "iv": "Nv3cfGMaeT8wS1ld",
-    "data": "LRDuMMIiGlHIgagvrM6i2GyWXSputslwlueQE9QQQf-fgnY0YXb5ql5uVSC1S_jiEsiccV3GlrPmuF-t5wOBOjfHCG6Zz1u2Pyk6XHnVOCDDurvpq5_Kx2g"
+    "iv": "kVWRL29wfU1VH-Jy",
+    "data": "MrQ0SAopY1aPRWFM-T9N6rQCYzX0nBH6EUyR9uuOImw9UuXiaQQFCVRZKlypbrg-sM7CWQYZociTferBRNxPkMhVMr2ONKMsVSUY5epJ7E8RrvisneTB1jM"
   }
 }
